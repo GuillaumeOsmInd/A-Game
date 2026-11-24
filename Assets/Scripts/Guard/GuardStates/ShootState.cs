@@ -23,6 +23,7 @@ public class ShootState : GuardBaseState
         if (!_detector.IsDetected() && !_agent.pathPending && _agent.remainingDistance < 1.5f)
         {
             _stateMachine.ChangeState(Guard.SuspicionState);
+            return;
         }
 
         var vecToTarget = _detector.target.transform.position - Guard.transform.position;

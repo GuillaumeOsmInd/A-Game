@@ -25,6 +25,7 @@ public class AlertState : GuardBaseState
             if (_detector.DetectionTime > 2f)
             {
                 _stateMachine.ChangeState(Guard.ShootState);
+                return;
             }
 
             var vecToTarget = _detector.target.transform.position - Guard.transform.position;

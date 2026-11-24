@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public class Guard : MonoBehaviour
+public class Guard : MonoBehaviour, IInteractor
 {
     
-    [SerializeField] private List<Transform> patrolPoints;
+    [SerializeField] private Dictionary<Transform, LookSettings> points = new();
+
     public StateMachine StateMachine { get; private set; }
 
     public PatrolState PatrolState { get; private set; }
@@ -15,7 +16,13 @@ public class Guard : MonoBehaviour
     private void Awake()
     {
         StateMachine = new StateMachine();
-        PatrolState = new PatrolState(this, patrolPoints);
+        var poses = new Dictionary<Vector3, LookSettings>(points.Count);
+        foreach (var kv in points)
+        {
+            poses[kv.Key.position] = kv.Value;
+        }
+
+        PatrolState = new PatrolState(this, poses);
         SuspicionState = new SuspicionState(this);
         AlertState = new AlertState(this);
         ShootState = new ShootState(this);

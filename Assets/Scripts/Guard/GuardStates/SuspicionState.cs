@@ -46,6 +46,7 @@ public class SuspicionState : GuardBaseState
             {
                 _stateMachine.ChangeState(Guard.AlertState);
             }
+            return;
         }
         
         if (!_agent.pathPending && _agent.remainingDistance < 0.5f)
