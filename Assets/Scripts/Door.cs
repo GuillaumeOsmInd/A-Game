@@ -7,6 +7,7 @@ public class Door : MonoBehaviour, IInteractable
     [SerializeField] private NavMeshObstacle navMeshObstacle;
     [SerializeField] private Renderer renderer;
     [SerializeField] private Collider collider;
+    [SerializeField] private string keyCardId;
 
     private void Start()
     {
@@ -20,7 +21,8 @@ public class Door : MonoBehaviour, IInteractable
 
     public bool CanInteract(IInteractor interactor)
     {
-        return true;
+        Player player;
+        return interactor is Guard || ((player = interactor as Player) != null && player.hasKeyCard(keyCardId));
     }
 
     public void Interact(IInteractor interactor)

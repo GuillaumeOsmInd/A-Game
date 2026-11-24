@@ -2,7 +2,7 @@
 
 public class CameraController : MonoBehaviour
 {
-    [SerializeField] private PlayerTopDownController playerController;
+    [SerializeField] private PlayerController playerController;
 
     private void LateUpdate()
     {
