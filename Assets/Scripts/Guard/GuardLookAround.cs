@@ -24,6 +24,15 @@ public class GuardLookAround : MonoBehaviour
     [SerializeField] float speedMean = 40f;
     [SerializeField] float speedStdDev = 10f;
     [SerializeField] Vector2 speedRange = new Vector2(20f, 70f);
+    
+    [Header("Pause (s)")]
+    [SerializeField] float pauseMean = 0.6f;
+    [SerializeField] float pauseStdDev = 0.25f;
+    [SerializeField] Vector2 pauseRange = new Vector2(0.15f, 1.5f);
+
+    [Header("Bruit angles (°)")]
+    [SerializeField] float angleStdDev = 6f;
+    [SerializeField] float angleMaxOffset = 12f;
 
     public bool IsRunning => routine != null;
     public event Action Finished;
@@ -51,14 +60,12 @@ public class GuardLookAround : MonoBehaviour
 
     IEnumerator LookRoutine(List<float> angles, int loops, float pause)
     {
-        for (int l = 0; loops < 0 || l < loops; l++)
+        for (int i = 0; i < angles.Count; i++)
         {
-            for (int i = 0; i < angles.Count; i++)
-            {
-                yield return Rotate(CurrentYaw(), angles[i]);
-                bool last = loops >= 0 && l == loops - 1 && i == angles.Count - 1;
-                if (!last) yield return new WaitForSeconds(pause);
-            }
+            float target = angles[i] + Gaussian(0f, angleStdDev, -angleMaxOffset, angleMaxOffset);
+            yield return Rotate(CurrentYaw(), target);
+            bool last = loops >= 0 && l == loops - 1 && i == angles.Count - 1;
+            if (!last) yield return new WaitForSeconds(Gaussian(pauseMean, pauseStdDev, pauseRange.x, pauseRange.y));
         }
         routine = null;
         Finished?.Invoke();
@@ -72,21 +79,23 @@ public class GuardLookAround : MonoBehaviour
 
     IEnumerator Rotate(float from, float to)
     {
-        float duration = Mathf.Abs(to - from) / RandomSpeed();
+        float speed = Gaussian(speedMean, speedStdDev, speedRange.x, speedRange.y);
+        float duration = Mathf.Abs(to - from) / speed;
+        if (duration <= 0f) { SetYaw(to); yield break; }
         for (float t = 0f; t < duration; t += Time.deltaTime)
         {
-            SetYaw(Mathf.Lerp(from, to, InOutExpo(t / duration)));
+            SetYaw(Mathf.Lerp(from, to, MinJerk(t / duration)));
             yield return null;
         }
         SetYaw(to);
     }
 
-    float RandomSpeed()
+    static float Gaussian(float mean, float stdDev, float min, float max)
     {
         float u1 = 1f - Random.value;
         float u2 = Random.value;
-        float gauss = Mathf.Sqrt(-2f * Mathf.Log(u1)) * Mathf.Cos(2f * Mathf.PI * u2);
-        return Mathf.Clamp(speedMean + gauss * speedStdDev, speedRange.x, speedRange.y);
+        float g = Mathf.Sqrt(-2f * Mathf.Log(u1)) * Mathf.Cos(2f * Mathf.PI * u2);
+        return Mathf.Clamp(mean + g * stdDev, min, max);
     }
 
     float CurrentYaw()
@@ -97,12 +106,9 @@ public class GuardLookAround : MonoBehaviour
 
     void SetYaw(float yaw) => transform.localRotation = center * Quaternion.Euler(0f, yaw, 0f);
 
-    static float InOutExpo(float t)
+    static float MinJerk(float t)
     {
-        if (t <= 0f) return 0f;
-        if (t >= 1f) return 1f;
-        return t < 0.5f
-            ? Mathf.Pow(2f, 20f * t - 10f) / 2f
-            : (2f - Mathf.Pow(2f, -20f * t + 10f)) / 2f;
+        t = Mathf.Clamp01(t);
+        return t * t * t * (t * (6f * t - 15f) + 10f);
     }
 }
