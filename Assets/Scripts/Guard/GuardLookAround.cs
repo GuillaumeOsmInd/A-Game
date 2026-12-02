@@ -60,12 +60,15 @@ public class GuardLookAround : MonoBehaviour
 
     IEnumerator LookRoutine(List<float> angles, int loops, float pause)
     {
-        for (int i = 0; i < angles.Count; i++)
+        for (int l = 0; loops < 0 || l < loops; l++)
         {
-            float target = angles[i] + Gaussian(0f, angleStdDev, -angleMaxOffset, angleMaxOffset);
-            yield return Rotate(CurrentYaw(), target);
-            bool last = loops >= 0 && l == loops - 1 && i == angles.Count - 1;
-            if (!last) yield return new WaitForSeconds(Gaussian(pauseMean, pauseStdDev, pauseRange.x, pauseRange.y));
+            for (int i = 0; i < angles.Count; i++)
+            {
+                float target = angles[i] + Gaussian(0f, angleStdDev, -angleMaxOffset, angleMaxOffset);
+                yield return Rotate(CurrentYaw(), target);
+                bool last = loops >= 0 && l == loops - 1 && i == angles.Count - 1;
+                if (!last) yield return new WaitForSeconds(Gaussian(pauseMean, pauseStdDev, pauseRange.x, pauseRange.y));
+            }
         }
         routine = null;
         Finished?.Invoke();
