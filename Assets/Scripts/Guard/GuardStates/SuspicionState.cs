@@ -4,8 +4,12 @@ using UnityEngine.AI;
 
 public class SuspicionState : GuardBaseState
 {
+    public override int Priority => 1;
+
 
     private readonly Queue<Vector3> _inspectionPoints = new Queue<Vector3>();
+    
+    private readonly Guard _guard;
     
     private readonly StateMachine _stateMachine;
     private readonly NavMeshAgent _agent;
@@ -13,6 +17,7 @@ public class SuspicionState : GuardBaseState
     
     public SuspicionState(Guard guard) : base(guard)
     {
+        _guard = guard;
         _stateMachine = guard.StateMachine;
         _agent = guard.GetComponent<NavMeshAgent>();
         _detector = guard.GetComponent<VisionConeDetector>();
@@ -20,6 +25,7 @@ public class SuspicionState : GuardBaseState
 
     public override void EnterState()
     {
+        _guard.ChangeColor(Color.yellow);
         for (var i = 0; i < 4; i++)
         {
             var dest = _agent.destination;

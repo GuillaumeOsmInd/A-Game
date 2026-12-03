@@ -6,9 +6,17 @@ using UnityEngine.AI;
 
 public class PatrolState : GuardBaseState
 {
+    public override int Priority => 0;
+
     private readonly Dictionary<Vector3, LookSettings> _patrolPoints;
     private int _nextDestPoint;
     private bool _hasLookedAround = false;
+
+    // Clé exacte du point visé : _agent.destination est projetée sur le NavMesh
+    // et ne correspond donc pas (au float près) aux clés du dictionnaire.
+    private Vector3? _currentPoint;
+    
+    private readonly Guard _guard;
 
     private readonly StateMachine _stateMachine;
     private readonly NavMeshAgent _agent;
@@ -17,6 +25,7 @@ public class PatrolState : GuardBaseState
 
     public PatrolState(Guard guard, Dictionary<Vector3, LookSettings> patrolPoints) : base(guard)
     {
+        _guard = guard;
         _stateMachine = guard.StateMachine;
         _agent = guard.GetComponent<NavMeshAgent>();
         _detector = guard.GetComponent<VisionConeDetector>();
@@ -29,6 +38,7 @@ public class PatrolState : GuardBaseState
 
     public override void EnterState()
     {
+        _guard.ChangeColor(Color.deepSkyBlue);
         Vector3? firstPatrolPoint = null;
         var firstPatrolPointSqrMagnitude = float.MaxValue;
         int nextPatrolPoint = 0, cnt = 0;
@@ -53,6 +63,7 @@ public class PatrolState : GuardBaseState
         }
 
         _nextDestPoint = nextPatrolPoint;
+        _hasLookedAround = false;
         GotoNextPatrolPoint();
     }
 
@@ -72,11 +83,10 @@ public class PatrolState : GuardBaseState
             return;
         }
 
-        if (!_agent.pathPending && _agent.remainingDistance < 0.1f && !_hasLookedAround)
+        if (_currentPoint is { } point && !_agent.pathPending && _agent.remainingDistance < 0.1f && !_hasLookedAround)
         {
-            var pos = _agent.destination;
-            pos.y = 0;
-            _lookAround.StartLookAround(loops: _patrolPoints[pos].loops, angles: _patrolPoints[pos].angles, pause: _patrolPoints[pos].pause);
+            var settings = _patrolPoints[point];
+            _lookAround.StartLookAround(loops: settings.loops, angles: settings.angles, pause: settings.pause);
             _hasLookedAround = true;
             return;
         }
@@ -98,7 +108,8 @@ public class PatrolState : GuardBaseState
         if (_patrolPoints.Count == 0)
             return;
 
-        _agent.SetDestination(_patrolPoints.Keys.ElementAt(_nextDestPoint));
+        _currentPoint = _patrolPoints.Keys.ElementAt(_nextDestPoint);
+        _agent.SetDestination(_currentPoint.Value);
 
         _nextDestPoint = (_nextDestPoint + 1) % _patrolPoints.Count;
     }

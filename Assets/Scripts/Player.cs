@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public class Player
+public class Player :  MonoBehaviour
 {
     private List<string> keyCardIds;
 

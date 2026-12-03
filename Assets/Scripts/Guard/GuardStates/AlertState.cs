@@ -3,12 +3,17 @@ using UnityEngine.AI;
 
 public class AlertState : GuardBaseState
 {
+    public override int Priority => 2;
+
+    private readonly Guard _guard;
+    
     private readonly StateMachine _stateMachine;
     private readonly NavMeshAgent _agent;
     private readonly VisionConeDetector _detector;
 
     public AlertState(Guard guard) : base(guard)
     {
+        _guard = guard;
         _stateMachine = guard.StateMachine;
         _agent = guard.GetComponent<NavMeshAgent>();
         _detector = guard.GetComponent<VisionConeDetector>();
@@ -16,6 +21,7 @@ public class AlertState : GuardBaseState
 
     public override void EnterState()
     {
+        _guard.ChangeColor(Color.orange);
     }
 
     public override void UpdateState()

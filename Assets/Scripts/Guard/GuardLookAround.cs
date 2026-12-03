@@ -18,8 +18,6 @@ public class LookSettings
 
 public class GuardLookAround : MonoBehaviour
 {
-    [SerializeField] LookSettings defaultSettings = new();
-    
     [Header("Vitesse (°/s)")]
     [SerializeField] float speedMean = 40f;
     [SerializeField] float speedStdDev = 10f;
@@ -41,10 +39,9 @@ public class GuardLookAround : MonoBehaviour
     private Coroutine routine;
 
     /// loops < 0 = infini
-    public void StartLookAround(IList<float> angles = null, int loops = 1, bool keepCenter = true, float pause = 0)
+    public void StartLookAround(IList<float> angles, int loops = 1, bool keepCenter = true, float pause = 0)
     {
-        angles ??= defaultSettings.angles;
-        if (angles.Count == 0) return;
+        if (angles == null || angles.Count == 0) return;
 
         if (!IsRunning || !keepCenter) center = transform.localRotation;
         Stop();
@@ -60,6 +57,12 @@ public class GuardLookAround : MonoBehaviour
 
     IEnumerator LookRoutine(List<float> angles, int loops, float pause)
     {
+        // pause > 0 : la pause du point sert de moyenne (le bruit gaussien est conservé),
+        // et la plage est élargie pour ne jamais exclure la valeur choisie.
+        float mean = pause > 0f ? pause : pauseMean;
+        float min = Mathf.Min(pauseRange.x, mean);
+        float max = Mathf.Max(pauseRange.y, mean);
+
         for (int l = 0; loops < 0 || l < loops; l++)
         {
             for (int i = 0; i < angles.Count; i++)
@@ -67,7 +70,7 @@ public class GuardLookAround : MonoBehaviour
                 float target = angles[i] + Gaussian(0f, angleStdDev, -angleMaxOffset, angleMaxOffset);
                 yield return Rotate(CurrentYaw(), target);
                 bool last = loops >= 0 && l == loops - 1 && i == angles.Count - 1;
-                if (!last) yield return new WaitForSeconds(Gaussian(pauseMean, pauseStdDev, pauseRange.x, pauseRange.y));
+                if (!last) yield return new WaitForSeconds(Gaussian(mean, pauseStdDev, min, max));
             }
         }
         routine = null;
