@@ -1,50 +1,88 @@
 ﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class KeybindInteractor : MonoBehaviour, IKeybindInteractor
 {
 
-    private List<IKeybindInteractable> reachableInteractables;
+    [SerializeField] KeyCode key;
+    [SerializeField] protected List<MonoBehaviour> targets = new();
     
-    public KeybindInteractor()
+    public KeyCode Key => key;
+    
+    private List<IInteractable> reachableInteractablesInTargetList = new();
+    private readonly List<IInteractable> activeInteractables = new();
+    
+    private void OnValidate()
     {
-        reachableInteractables = new List<IKeybindInteractable>();
+        foreach (var target in targets)
+        {
+            if (target != null && target is not IInteractable)
+                Debug.LogError($"{target.name} isn't an Interactable", this);
+        }
     }
-    
+
     private void Update()
     {
-        foreach (IKeybindInteractable interactable in reachableInteractables)
+        if (Input.GetKeyDown(Key))
         {
-            if (interactable.CanInteract(this))
+            foreach (IInteractable interactable in reachableInteractablesInTargetList)
             {
-                interactable.KeyCode();
+                if (interactable.CanInteract(this) && !activeInteractables.Contains(interactable))
+                {
+                    interactable.StartInteracting(this);
+                    activeInteractables.Add(interactable);
+                }
             }
+        }
+
+        if (Input.GetKey(Key))
+        {
+            foreach (IInteractable interactable in activeInteractables)
+            {
+                interactable.Interact(this);
+            }
+        }
+
+        if (Input.GetKeyUp(Key))
+        {
+            foreach (IInteractable interactable in activeInteractables)
+            {
+                interactable.StopInteracting(this);
+            }
+            activeInteractables.Clear();
         }
     }
     
     private void OnTriggerEnter(Collider other)
     {
-        if (other.gameObject.TryGetComponent(out IKeybindInteractable interactable) && interactable.CanInteract(this))
+        if (other.gameObject.TryGetComponent(out IInteractable interactable) 
+            && interactable.CanInteract(this)
+            && interactable is MonoBehaviour component
+            && targets.Contains(component))
         {
-            reachableInteractables.Add(interactable);
-        }
-    }
-
-    private void OnTriggerStay(Collider other)
-    {
-        if (other.gameObject.TryGetComponent(out IKeybindInteractable interactable) && interactable.CanInteract(this))
-        {
-            interactable.Interact(this);
+            reachableInteractablesInTargetList.Add(interactable);
         }
     }
 
     private void OnTriggerExit(Collider other)
     {
-        
-        if (other.gameObject.TryGetComponent(out IKeybindInteractable interactable) && interactable.CanInteract(this))
+        if (other.gameObject.TryGetComponent(out IInteractable interactable))
         {
-            reachableInteractables.Remove(interactable);
+            reachableInteractablesInTargetList.Remove(interactable);
+            if (activeInteractables.Remove(interactable))
+                interactable.StopInteracting(this);
         }
     }
+
+    private void OnDisable()
+    {
+        foreach (IInteractable interactable in activeInteractables)
+        {
+            interactable.StopInteracting(this);
+        }
+        activeInteractables.Clear();
+    }
+
 }

@@ -1,28 +1,70 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 
 public class ColliderInteractor : MonoBehaviour, IColliderInteractor
 {
-    private void OnTriggerEnter(Collider other)
+    [SerializeField] protected List<MonoBehaviour> targets = new();
+    
+    private readonly List<IInteractable> reachableInteractablesInTargetList = new();
+    private readonly List<IInteractable> activeInteractables = new();
+
+    private void OnValidate()
     {
-        if (other.gameObject.TryGetComponent(out IInteractable interactable) && interactable.CanInteract(this))
+        foreach (var target in targets)
         {
-            interactable.StartInteracting(this);
+            if (target != null && target is not IInteractable)
+                Debug.LogError($"{target.name} n'implémente pas IInteractable", this);
         }
     }
 
-    private void OnTriggerStay(Collider other)
+    private void Update()
     {
-        if (other.gameObject.TryGetComponent(out IInteractable interactable) && interactable.CanInteract(this))
+        foreach (IInteractable interactable in reachableInteractablesInTargetList)
+        {
+            if (!activeInteractables.Contains(interactable) && interactable.CanInteract(this))
+            {
+                interactable.StartInteracting(this);
+                activeInteractables.Add(interactable);
+            }
+        }
+
+        foreach (IInteractable interactable in activeInteractables)
         {
             interactable.Interact(this);
         }
     }
 
+    private void OnTriggerEnter(Collider other)
+    {
+        if (other.gameObject.TryGetComponent(out IInteractable interactable)
+            && IsTarget(interactable)
+            && !reachableInteractablesInTargetList.Contains(interactable))
+        {
+            reachableInteractablesInTargetList.Add(interactable);
+        }
+    }
+
     private void OnTriggerExit(Collider other)
     {
-        if (other.gameObject.TryGetComponent(out IInteractable interactable) && interactable.CanInteract(this))
+        if (other.gameObject.TryGetComponent(out IInteractable interactable))
+        {
+            reachableInteractablesInTargetList.Remove(interactable);
+            if (activeInteractables.Remove(interactable))
+                interactable.StopInteracting(this);
+        }
+    }
+
+    private bool IsTarget(IInteractable interactable) =>
+        targets.Count == 0 || (interactable is MonoBehaviour component && targets.Contains(component));
+
+    private void OnDisable() => StopAllInteractions();
+
+    private void StopAllInteractions()
+    {
+        foreach (IInteractable interactable in activeInteractables)
         {
             interactable.StopInteracting(this);
         }
+        activeInteractables.Clear();
     }
 }
